@@ -9,7 +9,7 @@ from collections.abc import Callable
 from fastembed import TextEmbedding
 
 from handbook_assistant.chunking import Chunk
-from handbook_assistant.store import MODEL_NAME, connect, hybrid_search, search
+from handbook_assistant.store import MODEL_NAME, connect, search
 
 LLM_MODEL = "llama3.2:3b"
 OLLAMA_URL = "http://localhost:11434/api/chat"
@@ -19,7 +19,9 @@ REFUSAL = "The handbook doesn't cover this."
 SYSTEM_PROMPT = """You answer employees' questions using only the numbered sources.
 Every sentence must end with its source number in square brackets.
 Example: Lunch is free on Fridays [2].
-If the sources do not answer the question, reply with exactly: NOT_COVERED"""
+If the sources do not answer the question, reply with exactly: NOT_COVERED
+The question may use different words from the sources. Answer if a source implies the answer.
+"""
 
 
 def build_prompt(question: str, chunks: list[Chunk]) -> str:
@@ -56,6 +58,15 @@ def cited_numbers(text: str) -> set[int]:
     return {int(number) for group in groups for number in group.split(",")}
 
 
+def retrieve(
+    conn, question: str, model: TextEmbedding, role: str
+) -> tuple[float, list[Chunk]]:
+    """Return the best similarity score and the chunks to send to the model."""
+    results = search(conn, question, model, role)
+    best = results[0][0] if results else 0.0
+    return best, [chunk for _, chunk in results]
+
+
 def answer(
     question: str,
     best_similarity: float,
@@ -83,10 +94,9 @@ if __name__ == "__main__":
 
     model = TextEmbedding(MODEL_NAME)
     with connect() as conn:
-        best = search(conn, question, model, role, limit=1)
-        chunks = hybrid_search(conn, question, model, role)
+        best, chunks = retrieve(conn, question, model, role)
 
-    reply, sources = answer(question, best[0][0] if best else 0.0, chunks)
+    reply, sources = answer(question, best, chunks)
     print(reply)
     for number, chunk in sources:
         print(f"  [{number}] {chunk.source} > {chunk.heading}")

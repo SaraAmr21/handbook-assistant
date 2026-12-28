@@ -7,7 +7,9 @@ authors = [
     { name = "SaraAmr21", email = "saraamr11077@example.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "fastembed>=0.10.0",
+]
 
 [project.scripts]
 handbook-assistant = "handbook_assistant:main"

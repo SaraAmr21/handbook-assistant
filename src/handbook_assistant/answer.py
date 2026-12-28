@@ -1,0 +1,92 @@
+"""Answer a question from the handbook, with citations, or refuse."""
+
+import json
+import re
+import sys
+import urllib.request
+from collections.abc import Callable
+
+from fastembed import TextEmbedding
+
+from handbook_assistant.chunking import Chunk
+from handbook_assistant.store import MODEL_NAME, connect, hybrid_search, search
+
+LLM_MODEL = "llama3.2:3b"
+OLLAMA_URL = "http://localhost:11434/api/chat"
+MIN_SIMILARITY = 0.6  
+REFUSAL = "The handbook doesn't cover this."
+
+SYSTEM_PROMPT = """You answer employees' questions using only the numbered sources.
+Every sentence must end with its source number in square brackets.
+Example: Lunch is free on Fridays [2].
+If the sources do not answer the question, reply with exactly: NOT_COVERED"""
+
+
+def build_prompt(question: str, chunks: list[Chunk]) -> str:
+    sources = "\n\n".join(
+        f"[{number}] {chunk.heading}\n{chunk.text}"
+        for number, chunk in enumerate(chunks, start=1)
+    )
+    return f"Sources:\n{sources}\n\nQuestion: {question}"
+
+
+def ask_ollama(system: str, prompt: str) -> str:
+    """Send one question to the model running on this computer."""
+    body = {
+        "model": LLM_MODEL,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": prompt},
+        ],
+        "stream": False,
+        "options": {"temperature": 0},  # stick to the most likely wording
+    }
+    request = urllib.request.Request(
+        OLLAMA_URL,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=300) as response:
+        return json.load(response)["message"]["content"]
+
+
+def cited_numbers(text: str) -> set[int]:
+    """Find every number cited as [1] or [1, 2]."""
+    groups = re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", text)
+    return {int(number) for group in groups for number in group.split(",")}
+
+
+def answer(
+    question: str,
+    best_similarity: float,
+    chunks: list[Chunk],
+    generate: Callable[[str, str], str] = ask_ollama,
+) -> tuple[str, list[tuple[int, Chunk]]]:
+    """Return the reply and the (number, chunk) sources it cites."""
+    if not chunks or best_similarity < MIN_SIMILARITY:
+        return REFUSAL, []
+
+    reply = generate(SYSTEM_PROMPT, build_prompt(question, chunks)).strip()
+    numbers = cited_numbers(reply)
+
+    # Never show an answer with no citation, or one pointing to a missing source.
+    valid = set(range(1, len(chunks) + 1))
+    if "NOT_COVERED" in reply or not numbers or not numbers <= valid:
+        return REFUSAL, []
+
+    return reply, [(n, chunks[n - 1]) for n in sorted(numbers)]
+
+
+if __name__ == "__main__":
+    question = sys.argv[1]
+    role = sys.argv[2] if len(sys.argv) > 2 else "everyone"
+
+    model = TextEmbedding(MODEL_NAME)
+    with connect() as conn:
+        best = search(conn, question, model, role, limit=1)
+        chunks = hybrid_search(conn, question, model, role)
+
+    reply, sources = answer(question, best[0][0] if best else 0.0, chunks)
+    print(reply)
+    for number, chunk in sources:
+        print(f"  [{number}] {chunk.source} > {chunk.heading}")

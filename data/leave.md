@@ -4,7 +4,7 @@ role: everyone
 # Leave policy
 
 ## Annual leave
-Full-time employees get 25 days of paid annual leave per calendar year, plus public holidays. Part-time employees get a share in proportion to their working hours. Request leave in the HR portal at least two weeks in advance. Your manager replies within five working days.
+Full-time employees get 26 days of paid annual leave per calendar year, plus public holidays. Part-time employees get a share in proportion to their working hours. Request leave in the HR portal at least two weeks in advance. Your manager replies within five working days.
 
 ## Carrying leave over
 You can carry up to 5 unused days into the next year. They must be taken by 31 March, or they are lost.

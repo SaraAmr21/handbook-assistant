@@ -7,11 +7,10 @@ from fastapi.staticfiles import StaticFiles
 from fastembed import TextEmbedding
 from pydantic import BaseModel, Field
 
-from handbook_assistant.answer import REFUSAL, answer, retrieve
+from handbook_assistant.answer import REFUSAL, answer, retrieve, covered_for_hr
 from handbook_assistant.gaps import create_gap_table, list_gaps, record_gap
 from handbook_assistant.store import MODEL_NAME, connect
 
-# Built by "npm run build" inside frontend/.
 WEB = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 models = {}
@@ -52,7 +51,8 @@ def ask(body: Question) -> Reply:
     reply, cited = answer(body.question, best, chunks)
     if reply == REFUSAL:
         with connect() as conn:
-            record_gap(conn, body.question)
+            if body.role == "hr" or not covered_for_hr(conn, body.question, models["embed"]):
+                record_gap(conn, body.question) 
     sources = [
         Source(number=n, source=c.source, heading=c.heading, text=c.text)
         for n, c in cited
@@ -72,6 +72,5 @@ def gaps() -> list[Gap]:
         return [Gap(question=q, times=n) for q, n in list_gaps(conn)]
 
 
-# Mounted last, so it doesn't swallow the routes above.
 if WEB.is_dir():
     app.mount("/", StaticFiles(directory=WEB, html=True))

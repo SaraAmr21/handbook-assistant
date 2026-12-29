@@ -111,7 +111,6 @@ def hybrid_search(
     by_meaning = [chunk for _, chunk in search(conn, question, model, role, limit=10)]
     by_words = keyword_search(conn, question, role, limit=10)
 
-    # A Chunk can't be a dictionary key, so identify each by (source, heading).
     found = {(c.source, c.heading): c for c in by_meaning + by_words}
     ranked = fuse(
         [[(c.source, c.heading) for c in results] for results in (by_meaning, by_words)]

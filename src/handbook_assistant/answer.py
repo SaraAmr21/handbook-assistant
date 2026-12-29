@@ -87,6 +87,11 @@ def answer(
 
     return reply, [(n, chunks[n - 1]) for n in sorted(numbers)]
 
+def covered_for_hr(conn, question: str, model: TextEmbedding) -> bool:
+    """Could HR get an answer? Returns only yes or no, never any HR text."""
+    best, chunks = retrieve(conn, question, model, "hr")
+    reply, _ = answer(question, best, chunks)
+    return reply != REFUSAL
 
 if __name__ == "__main__":
     question = sys.argv[1]

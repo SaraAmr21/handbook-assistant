@@ -22,3 +22,14 @@ export async function ask(question: string, role: Role): Promise<Reply> {
   if (!response.ok) throw new Error(`Server returned ${response.status}`);
   return response.json();
 }
+
+export type Gap = {
+  question: string;
+  times: number;
+};
+
+export async function fetchGaps(): Promise<Gap[]> {
+  const response = await fetch("/gaps");
+  if (!response.ok) throw new Error(`Server returned ${response.status}`);
+  return response.json();
+}

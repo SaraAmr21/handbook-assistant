@@ -1,8 +1,11 @@
 """Answer a question from the handbook, with citations, or refuse."""
 
 import json
+import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 
@@ -51,6 +54,41 @@ def ask_ollama(system: str, prompt: str) -> str:
     with urllib.request.urlopen(request, timeout=300) as response:
         return json.load(response)["message"]["content"]
 
+def ask_groq(system: str, prompt: str) -> str:
+    """Send one question to Groq's hosted model."""
+    body = {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0,
+        "reasoning_effort": "low",  # fewer tokens used from the free quota
+    }
+    request = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={
+            "Authorization": f"Bearer {os.environ['GROQ_API_KEY']}",
+            "Content-Type": "application/json",
+            "User-Agent": "handbook-assistant",
+        },
+    )
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                text = json.load(response)["choices"][0]["message"]["content"]
+            return text.replace("【", "[").replace("】", "]")
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or attempt == 2:  # 429 means "slow down"
+                raise
+            time.sleep(min(float(error.headers.get("retry-after", 10)), 60))
+
+
+def ask_model(system: str, prompt: str) -> str:
+    """Use Groq if there is a key, otherwise the local model."""
+    ask = ask_groq if "GROQ_API_KEY" in os.environ else ask_ollama
+    return ask(system, prompt)
 
 def cited_numbers(text: str) -> set[int]:
     """Find every number cited as [1] or [1, 2]."""
@@ -71,7 +109,7 @@ def answer(
     question: str,
     best_similarity: float,
     chunks: list[Chunk],
-    generate: Callable[[str, str], str] = ask_ollama,
+    generate: Callable[[str, str], str] = ask_model,
 ) -> tuple[str, list[tuple[int, Chunk]]]:
     """Return the reply and the (number, chunk) sources it cites."""
     if not chunks or best_similarity < MIN_SIMILARITY:

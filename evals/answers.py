@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastembed import TextEmbedding
 
-from handbook_assistant.answer import REFUSAL, answer, ask_ollama, retrieve
+from handbook_assistant.answer import REFUSAL, answer, ask_model, retrieve
 from handbook_assistant.store import MODEL_NAME, connect
 
 
@@ -23,10 +23,10 @@ with connect() as conn:
         question, role, expected = case["question"], case["role"], case["expected"]
         best, chunks = retrieve(conn, question, model, role)
 
-        raw = []  # what the model really said, before the citation check
+        raw = [] 
 
         def generate(system: str, prompt: str) -> str:
-            raw.append(ask_ollama(system, prompt))
+            raw.append(ask_model(system, prompt))
             return raw[-1]
 
         reply, sources = answer(question, best, chunks, generate)

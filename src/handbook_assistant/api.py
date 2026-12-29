@@ -1,12 +1,17 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from fastembed import TextEmbedding
 from pydantic import BaseModel, Field
 
 from handbook_assistant.answer import answer, retrieve
 from handbook_assistant.store import MODEL_NAME, connect
+
+# Built by "npm run build" inside frontend/.
+WEB = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 models = {}
 
@@ -47,3 +52,8 @@ def ask(body: Question) -> Reply:
         for n, c in cited
     ]
     return Reply(answer=reply, sources=sources)
+
+
+# Mounted last, so it doesn't swallow the routes above.
+if WEB.is_dir():
+    app.mount("/", StaticFiles(directory=WEB, html=True))

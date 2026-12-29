@@ -16,3 +16,6 @@ wheels/
 .env
 .neon
 .env.local
+
+# Frontend packages (dist/ is already ignored above)
+node_modules/

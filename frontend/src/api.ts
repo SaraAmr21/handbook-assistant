@@ -19,7 +19,8 @@ export async function ask(question: string, role: Role): Promise<Reply> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question, role }),
   });
-  if (!response.ok) throw new Error(`Server returned ${response.status}`);
+  if (response.status === 429) throw new Error("Too many questions. Wait a minute and retry.");
+  if (!response.ok) throw new Error("Couldn't get an answer. Please retry.");
   return response.json();
 }
 

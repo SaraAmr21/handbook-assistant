@@ -80,9 +80,11 @@ def ask_groq(system: str, prompt: str) -> str:
                 text = json.load(response)["choices"][0]["message"]["content"]
             return text.replace("【", "[").replace("】", "]")
         except urllib.error.HTTPError as error:
-            if error.code != 429 or attempt == 2:  # 429 means "slow down"
+            wait = float(error.headers.get("retry-after", 10))
+            # 429 means "slow down". A long wait means the quota is gone, so give up.
+            if error.code != 429 or attempt == 2 or wait > 15:
                 raise
-            time.sleep(min(float(error.headers.get("retry-after", 10)), 60))
+            time.sleep(wait)
 
 
 def ask_model(system: str, prompt: str) -> str:

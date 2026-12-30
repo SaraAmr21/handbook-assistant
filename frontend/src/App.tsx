@@ -8,7 +8,7 @@ type Turn = {
   question: string;
   role: Role;
   reply?: Reply;
-  failed?: boolean;
+  failed?: string; // the message to show
 };
 
 const ROLES: { value: Role; label: string }[] = [
@@ -55,8 +55,8 @@ export default function App() {
       setTurns((all) => all.map((t) => (t.id === id ? { ...t, ...change } : t)));
     try {
       update({ reply: await ask(question.trim(), role) });
-    } catch {
-      update({ failed: true });
+    } catch (error) {
+      update({ failed: (error as Error).message });
     }
   }
 
@@ -128,9 +128,7 @@ export default function App() {
                   <p>{turn.question}</p>
                 </div>
                 {turn.reply && <Answer reply={turn.reply} />}
-                {turn.failed && (
-                  <p className="error">Couldn't get an answer. Check the server is running and retry.</p>
-                )}
+                {turn.failed && <p className="error">{turn.failed}</p>}
                 {!turn.reply && !turn.failed && <p className="waiting">Searching the handbook…</p>}
               </article>
             ))}

@@ -1,0 +1,10 @@
+# Never send secrets or local clutter to the Docker build.
+.env*
+.neon
+.git
+.venv
+.pytest_cache
+**/__pycache__
+frontend/node_modules
+frontend/dist
+my-notes
